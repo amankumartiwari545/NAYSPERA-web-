@@ -42,6 +42,11 @@ function SignupForm() {
 
   return (
     <>
+      <p className="auth-prereg-banner" role="note">
+        Pre-Registration is currently live! Full cloud accounts are Available Soon —{" "}
+        <Link href="/">Reserve your VIP username first →</Link>
+      </p>
+
       <Link href="/explore" className="auth-back">
         <ArrowLeft size={14} /> Back to explore
       </Link>

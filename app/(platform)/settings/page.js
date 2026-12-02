@@ -218,11 +218,11 @@ function SettingsContent() {
           <div>
             <p className="settings-row__label">Generation endpoint</p>
             <p className="settings-row__sub">
-              Set OPENAI_API_KEY in .env.local, then restart the dev server.
+              Creative tools will be available when NAYSPERA launches.
             </p>
           </div>
           <span className="tag tag--neutral">
-            <Palette size={12} /> OpenAI-compatible
+            <Palette size={12} /> Coming soon
           </span>
         </div>
         <div className="settings-row">

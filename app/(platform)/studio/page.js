@@ -55,7 +55,7 @@ export default function StudioPage() {
         setStatus("not_configured");
         setMessage(
           data.message ||
-            "AI generation is not connected. Add OPENAI_API_KEY to .env.local."
+            "Creative tools will be available when NAYSPERA launches."
         );
         return;
       }
@@ -194,7 +194,7 @@ export default function StudioPage() {
             <span>
               {status === "not_configured" || status === "error"
                 ? message
-                : "Generation uses your configured OpenAI-compatible key on the server. Without a key the studio reports that it is not connected instead of faking results."}
+                : "Creative tools will be available when NAYSPERA launches."}
             </span>
           </div>
         </form>
@@ -241,10 +241,9 @@ export default function StudioPage() {
                 <span className="preview-stage__icon">
                   <AlertTriangle size={20} />
                 </span>
-                <h3>Generation is not connected</h3>
+                <h3>Creative tools unlock soon</h3>
                 <p>
-                  Add an OpenAI-compatible key to <code>.env.local</code>, restart the dev
-                  server, and this panel will show the generated brief.
+                  AI Studio will open when NAYSPERA early access begins.
                 </p>
               </div>
             ) : (
