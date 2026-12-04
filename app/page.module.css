@@ -59,9 +59,15 @@
 
 .brandImage {
   width: auto;
-  height: 48px;
+  height: 56px;
   object-fit: contain;
   filter: drop-shadow(0 0 14px rgba(0, 217, 255, 0.5));
+}
+
+@media (min-width: 640px) {
+  .brandImage {
+    height: 64px;
+  }
 }
 
 .previewButton,
@@ -593,10 +599,6 @@
 
   .brand {
     min-width: 0;
-  }
-
-  .brandImage {
-    height: 42px;
   }
 
   .previewButton {
