@@ -4,6 +4,19 @@ export const runtime = "nodejs";
 
 const TABLE = "pre_registrations";
 const REGISTRATION_FIELDS = "full_name,username,referrals_count";
+const TRUSTED_EMAIL_DOMAINS = new Set([
+  "gmail.com",
+  "googlemail.com",
+  "outlook.com",
+  "hotmail.com",
+  "live.com",
+  "yahoo.com",
+  "ymail.com",
+  "icloud.com",
+  "me.com",
+  "proton.me",
+  "protonmail.com",
+]);
 
 class SupabaseHttpError extends Error {
   constructor(operation, status, body) {
@@ -173,7 +186,112 @@ function detectDeviceType(userAgent = "") {
 }
 
 function getClientIp(request) {
-  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip")?.trim() ||
+    null
+  );
+}
+
+function normalizeEmail(email) {
+  const [localPart, domain] = email.split("@");
+  if (domain !== "gmail.com") return email;
+  return `${localPart.split("+", 1)[0].replaceAll(".", "")}@${domain}`;
+}
+
+function isTrustedEmail(email) {
+  const domain = email.split("@")[1];
+  return (
+    TRUSTED_EMAIL_DOMAINS.has(domain) ||
+    domain.endsWith(".edu") ||
+    domain.endsWith(".ac.in")
+  );
+}
+
+function isMissingIpHashColumn(error) {
+  if (!(error instanceof SupabaseHttpError)) return false;
+  const body = error.body && typeof error.body === "object" ? error.body : {};
+  const detail = [body.message, body.details, body.hint]
+    .filter((part) => typeof part === "string")
+    .join(" ")
+    .toLowerCase();
+  return (
+    body.code === "42703" ||
+    body.code === "PGRST204" ||
+    (detail.includes("ip_hash") &&
+      (detail.includes("does not exist") || detail.includes("schema cache")))
+  );
+}
+
+function escapeHtml(value) {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]);
+}
+
+async function sendWelcomeEmail({ email, fullName, username, origin }) {
+  const apiKey = process.env.BREVO_API_KEY?.trim();
+  const senderEmail = process.env.SENDER_EMAIL?.trim();
+  if (!apiKey || !senderEmail) {
+    throw new Error("BREVO_API_KEY and SENDER_EMAIL must be configured.");
+  }
+
+  const referralLink = `${origin}/?ref=${encodeURIComponent(username)}`;
+  const safeName = escapeHtml(fullName);
+  const safeUsername = escapeHtml(username);
+  const safeReferralLink = escapeHtml(referralLink);
+  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: {
+      "api-key": apiKey,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      sender: { email: senderEmail, name: "NAYSPERA" },
+      to: [{ email, name: fullName }],
+      subject: "Welcome to NAYSPERA — your VIP Founder Pass",
+      htmlContent: `
+        <!doctype html>
+        <html lang="en">
+          <body style="margin:0;background:#050b19;color:#e8f2ff;font-family:Arial,sans-serif;padding:32px 16px;">
+            <table role="presentation" style="max-width:600px;width:100%;margin:0 auto;background:#0b1428;border:1px solid #1c2b45;border-radius:20px;overflow:hidden;">
+              <tr><td style="padding:36px 32px 12px;text-align:center;">
+                <p style="margin:0;color:#55ddff;font-size:13px;font-weight:bold;letter-spacing:3px;">NAYSPERA</p>
+                <h1 style="margin:18px 0 10px;color:#ffffff;font-size:30px;">Your place is reserved.</h1>
+                <p style="margin:0;color:#a8bbd5;font-size:16px;">Welcome, ${safeName}.</p>
+              </td></tr>
+              <tr><td style="padding:24px 32px;">
+                <div style="padding:22px;border:1px solid #1f7893;border-radius:14px;background:#0d2037;text-align:center;">
+                  <p style="margin:0 0 8px;color:#55ddff;font-size:12px;font-weight:bold;letter-spacing:2px;">VIP FOUNDER PASS</p>
+                  <p style="margin:0;color:#ffffff;font-size:24px;font-weight:bold;">@${safeUsername}</p>
+                  <p style="margin:12px 0 0;color:#a8bbd5;font-size:14px;">Your founder identity is reserved.</p>
+                </div>
+                <p style="margin:26px 0 10px;color:#e8f2ff;font-size:15px;">Invite your people with your personal referral link:</p>
+                <p style="margin:0;padding:14px;background:#07101f;border-radius:10px;overflow-wrap:anywhere;">
+                  <a href="${safeReferralLink}" style="color:#55ddff;font-size:14px;">${safeReferralLink}</a>
+                </p>
+                <p style="margin:24px 0 0;color:#a8bbd5;font-size:14px;line-height:1.7;">
+                  Keep building your community to unlock Creator Tier rewards as NAYSPERA grows.
+                </p>
+              </td></tr>
+              <tr><td style="padding:18px 32px 28px;border-top:1px solid #1c2b45;color:#7185a3;text-align:center;font-size:12px;">
+                Made for what’s next. · NAYSPERA
+              </td></tr>
+            </table>
+          </body>
+        </html>
+      `,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Brevo rejected the welcome email (HTTP ${response.status}).`);
+  }
 }
 
 export async function GET(request) {
@@ -208,7 +326,8 @@ export async function POST(request) {
   }
 
   const fullName = typeof input.full_name === "string" ? input.full_name.trim() : "";
-  const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
+  const submittedEmail = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
+  const email = normalizeEmail(submittedEmail);
   const username = typeof input.username === "string" ? input.username.trim().toLowerCase() : "";
   const referralUsername = typeof input.referral_username === "string"
     ? input.referral_username.trim().replace(/^@/, "").toLowerCase()
@@ -220,6 +339,12 @@ export async function POST(request) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
     return Response.json({ message: "Enter a valid email address." }, { status: 400 });
   }
+  if (!isTrustedEmail(email)) {
+    return Response.json(
+      { message: "Use a Gmail, Outlook, Yahoo, iCloud, Proton, or educational email address." },
+      { status: 400 }
+    );
+  }
   if (!/^[a-z0-9_]{3,24}$/.test(username)) {
     return Response.json({ message: "Your username must be 3–24 characters using letters, numbers, or underscores." }, { status: 400 });
   }
@@ -227,16 +352,49 @@ export async function POST(request) {
     return Response.json({ message: "Enter a valid referral username." }, { status: 400 });
   }
 
-  const ipHash = createHash("sha256").update(getClientIp(request)).digest("hex");
+  const clientIp = getClientIp(request);
+  if (!clientIp) {
+    return Response.json(
+      { message: "Unable to verify your network for this reservation. Please try again." },
+      { status: 503 }
+    );
+  }
+  const ipHash = createHash("sha256").update(clientIp).digest("hex");
+  let hasIpHashColumn = true;
+  const ipHashQuery = new URLSearchParams({
+    select: "ip_hash",
+    ip_hash: `eq.${ipHash}`,
+    limit: "1",
+  });
+  try {
+    const { payload } = await selectRows(config, ipHashQuery);
+    if (payload.length > 0) {
+      return Response.json(
+        { message: "Only 1 VIP Founder Pass is allowed per device/network." },
+        { status: 429 }
+      );
+    }
+  } catch (error) {
+    if (isMissingIpHashColumn(error)) {
+      hasIpHashColumn = false;
+    } else {
+      logSupabaseFailure("POST", "IP registration lookup", error);
+      return Response.json(
+        { message: supabaseFailureMessage(error, "check your registration") },
+        { status: 502 }
+      );
+    }
+  }
+
   const registration = {
     full_name: fullName,
     email,
     username,
     referred_by: referralUsername || null,
     device_type: detectDeviceType(request.headers.get("user-agent") || ""),
-    ip_hash: ipHash,
     location_consent: input.location_consent === true,
   };
+  if (hasIpHashColumn) registration.ip_hash = ipHash;
 
   try {
     const response = await fetch(`${config.url}/rest/v1/${TABLE}`, {
@@ -250,6 +408,16 @@ export async function POST(request) {
     });
 
     if (response.ok) {
+      try {
+        await sendWelcomeEmail({
+          email,
+          fullName,
+          username,
+          origin: new URL(request.url).origin,
+        });
+      } catch (error) {
+        console.error("Could not send the NAYSPERA welcome email", error);
+      }
       return Response.json({
         full_name: fullName,
         username,
@@ -263,6 +431,12 @@ export async function POST(request) {
     logSupabaseFailure("POST", "insert", supabaseError);
     if (payload?.code === "23505") {
       const constraint = `${payload.constraint || ""} ${payload.message || ""}`.toLowerCase();
+      if (constraint.includes("ip_hash")) {
+        return Response.json(
+          { message: "Only 1 VIP Founder Pass is allowed per device/network." },
+          { status: 429 }
+        );
+      }
       if (constraint.includes("username")) {
         return Response.json({ message: "That VIP username is already reserved. Please choose another." }, { status: 409 });
       }

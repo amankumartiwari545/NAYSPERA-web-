@@ -524,6 +524,19 @@
   text-align: center;
 }
 
+.resetButton {
+  display: block;
+  margin: 14px auto 0;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: #94a9c8;
+  font: inherit;
+  font-size: 10px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .passFoot {
   min-height: 43px;
   margin: 0 -30px;

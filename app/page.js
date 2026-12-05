@@ -19,6 +19,24 @@ import styles from "./page.module.css";
 
 const VIP_CARD_KEY = "nayspera_vip_card";
 
+function getSavedVipCard() {
+  const savedCard = JSON.parse(window.localStorage.getItem(VIP_CARD_KEY));
+  if (
+    !savedCard ||
+    typeof savedCard.full_name !== "string" ||
+    typeof savedCard.username !== "string" ||
+    !/^[a-z0-9_]{3,24}$/.test(savedCard.username)
+  ) {
+    return null;
+  }
+  return {
+    ...savedCard,
+    referrals_count: Number.isInteger(savedCard.referrals_count)
+      ? savedCard.referrals_count
+      : 0,
+  };
+}
+
 const emptyForm = {
   full_name: "",
   username: "",
@@ -46,20 +64,10 @@ export default function HomePage() {
   useEffect(() => {
     let restoredUsername = null;
     try {
-      const savedCard = JSON.parse(window.localStorage.getItem(VIP_CARD_KEY));
-      if (
-        savedCard &&
-        typeof savedCard.full_name === "string" &&
-        typeof savedCard.username === "string" &&
-        /^[a-z0-9_]{3,24}$/.test(savedCard.username)
-      ) {
+      const savedCard = getSavedVipCard();
+      if (savedCard) {
         restoredUsername = savedCard.username;
-        setRegistration({
-          ...savedCard,
-          referrals_count: Number.isInteger(savedCard.referrals_count)
-            ? savedCard.referrals_count
-            : 0,
-        });
+        setRegistration(savedCard);
         setVipAccessReady(true);
         setStatus("registered");
       }
@@ -124,9 +132,26 @@ export default function HomePage() {
 
   const submit = async (event) => {
     event.preventDefault();
+    let savedCard = null;
+    let savedCardUnavailable = false;
+    try {
+      savedCard = getSavedVipCard();
+    } catch {
+      savedCardUnavailable = true;
+    }
+    if (savedCard) {
+      setRegistration(savedCard);
+      setVipAccessReady(true);
+      setStatus("registered");
+      return;
+    }
     setStatus("submitting");
     setErrorMsg("");
-    setNoticeMsg("");
+    setNoticeMsg(
+      savedCardUnavailable
+        ? "Saved VIP access could not be checked. Continuing with registration."
+        : ""
+    );
 
     try {
       const response = await fetch("/api/pre-register", {
@@ -154,8 +179,22 @@ export default function HomePage() {
       };
       let accessSaved = false;
       try {
-        window.localStorage.setItem(VIP_CARD_KEY, JSON.stringify(vipCard));
-        accessSaved = true;
+        let savedCard = null;
+        try {
+          savedCard = getSavedVipCard();
+        } catch {
+          savedCard = null;
+        }
+        if (!savedCard || savedCard.username === vipCard.username) {
+          window.localStorage.setItem(VIP_CARD_KEY, JSON.stringify(vipCard));
+          accessSaved = true;
+        } else {
+          setRegistration(savedCard);
+          setVipAccessReady(true);
+          setStatus("registered");
+          setNoticeMsg("This browser already has a different VIP Founder Pass saved.");
+          return;
+        }
       } catch {
         setNoticeMsg(
           "Your reservation is confirmed, but browser storage is unavailable. Enable local storage to unlock the preview."
@@ -284,6 +323,23 @@ export default function HomePage() {
                 )}
                 {noticeMsg && (
                   <p className={styles.notice} role="status">{noticeMsg}</p>
+                )}
+                {process.env.NODE_ENV !== "production" && (
+                  <button
+                    className={styles.resetButton}
+                    type="button"
+                    onClick={() => {
+                      window.localStorage.removeItem(VIP_CARD_KEY);
+                      setRegistration(null);
+                      setVipAccessReady(false);
+                      setForm(emptyForm);
+                      setStatus("idle");
+                      setNoticeMsg("");
+                      setErrorMsg("");
+                    }}
+                  >
+                    Register a different VIP @username
+                  </button>
                 )}
               </div>
               <div className={styles.passFoot}>

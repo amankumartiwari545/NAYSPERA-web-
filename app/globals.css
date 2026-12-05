@@ -681,8 +681,9 @@ a.tag:hover {
 .drawer {
   position: fixed;
   inset: 0;
-  z-index: 110;
+  z-index: 9999;
   display: flex;
+  background: #050b19;
 }
 
 .drawer__backdrop {
@@ -2717,6 +2718,16 @@ a.tag:hover {
 
   .toast-stack {
     bottom: 16px;
+  }
+}
+
+@media (max-width: 767px) {
+  .mobile-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: #0b1428;
+    border-bottom: 1px solid #1c2b45;
   }
 }
 
