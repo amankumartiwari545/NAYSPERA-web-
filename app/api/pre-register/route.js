@@ -326,6 +326,7 @@ export async function POST(request) {
     return Response.json({ message: "Please submit valid registration details." }, { status: 400 });
   }
 
+  const detectedCountry = request.headers.get("cf-ipcountry")?.trim() || request.headers.get("x-vercel-ip-country")?.trim() || null;
   const fullName = typeof input.full_name === "string" ? input.full_name.trim() : "";
   const submittedEmail = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
   const email = normalizeEmail(submittedEmail);
@@ -396,6 +397,7 @@ export async function POST(request) {
     referred_by: referralUsername || null,
     device_type: detectDeviceType(request.headers.get("user-agent") || ""),
     location_consent: input.location_consent === true,
+    country: input.country ?? detectedCountry,
   };
   if (hasIpHashColumn) registration.ip_hash = ipHash;
 
