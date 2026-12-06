@@ -15,6 +15,12 @@ import PostCard from "@/components/feed/PostCard";
 import CreatorCard from "@/components/discover/CreatorCard";
 import FeedSkeleton from "@/components/feed/FeedSkeleton";
 import ImageViewer from "@/components/ui/ImageViewer";
+import styles from "./page.module.css";
+
+const showcaseVideo =
+  "https://cjhdujuogvkzeoufrhhm.supabase.co/storage/v1/object/public/posts/Untitled%20video%20(8).mp4";
+const showcasePoster =
+  "https://cjhdujuogvkzeoufrhhm.supabase.co/storage/v1/object/public/posts/Neon%20Alien%20Planet%20Cityscape.png";
 
 export default function DiscoverPage() {
   const { database, viewerId, ready } = useApp();
@@ -60,6 +66,31 @@ export default function DiscoverPage() {
           </p>
         </div>
       </header>
+
+      <section
+        className={styles.showcase}
+        aria-labelledby="discover-showcase-title"
+      >
+        <div className={styles.showcaseHeading}>
+          <span className={styles.showcaseEyebrow}>COSMIC-GALAXY PREVIEW</span>
+          <h2 id="discover-showcase-title">Step into the NAYSPERA universe</h2>
+          <p>Explore a new home for creators, ideas, and the work you love.</p>
+        </div>
+        <video
+          className={styles.showcaseVideo}
+          src={showcaseVideo}
+          poster={showcasePoster}
+          autoPlay
+          loop
+          muted
+          playsInline
+          controls
+          preload="metadata"
+          aria-label="NAYSPERA platform showcase"
+        >
+          Your browser does not support embedded video.
+        </video>
+      </section>
 
       <div className="toolbar" style={{ marginTop: 0 }}>
         {tags.slice(0, 7).map((item) => (

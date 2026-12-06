@@ -18,6 +18,15 @@ import {
 import styles from "./page.module.css";
 
 const VIP_CARD_KEY = "nayspera_vip_card";
+const FOUNDER_COUNT_KEY = "nayspera_cached_founder_count";
+
+function cacheFounderCount(totalCount) {
+  try {
+    window.localStorage.setItem(FOUNDER_COUNT_KEY, String(totalCount));
+  } catch (error) {
+    console.warn("Could not cache the live founder count.", error);
+  }
+}
 
 function getSavedVipCard() {
   const savedCard = JSON.parse(window.localStorage.getItem(VIP_CARD_KEY));
@@ -62,6 +71,18 @@ export default function HomePage() {
   const [vipAccessReady, setVipAccessReady] = useState(false);
 
   useEffect(() => {
+    try {
+      const cachedFounderCount = window.localStorage.getItem(FOUNDER_COUNT_KEY);
+      if (cachedFounderCount !== null) {
+        const parsedCount = Number(cachedFounderCount);
+        if (Number.isInteger(parsedCount) && parsedCount >= 0) {
+          setTotalCount(parsedCount);
+        }
+      }
+    } catch (error) {
+      console.warn("Could not read the cached founder count.", error);
+    }
+
     let restoredUsername = null;
     try {
       const savedCard = getSavedVipCard();
@@ -87,7 +108,12 @@ export default function HomePage() {
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.message || "Founder count unavailable.");
+        if (!Number.isInteger(data.totalCount) || data.totalCount < 0) {
+          throw new Error("Founder count unavailable.");
+        }
         setTotalCount(data.totalCount);
+        setCountUnavailable(false);
+        cacheFounderCount(data.totalCount);
       })
       .catch(() => setCountUnavailable(true));
 
@@ -208,8 +234,12 @@ export default function HomePage() {
         .then(async (countResponse) => {
           if (!countResponse.ok) throw new Error("Could not refresh founder count.");
           const countData = await countResponse.json();
+          if (!Number.isInteger(countData.totalCount) || countData.totalCount < 0) {
+            throw new Error("Could not refresh founder count.");
+          }
           setTotalCount(countData.totalCount);
           setCountUnavailable(false);
+          cacheFounderCount(countData.totalCount);
         })
         .catch(() => {
           setNoticeMsg("Your reservation is confirmed. The live founder count will refresh shortly.");
@@ -469,6 +499,52 @@ export default function HomePage() {
               </form>
             </section>
           )}
+        </div>
+      </section>
+
+      <section className={styles.creatorProgram} aria-labelledby="creator-program-heading">
+        <div className={styles.creatorProgramHeading}>
+          <span className={styles.cardStep}>GROW WITH NAYSPERA</span>
+          <h2 id="creator-program-heading">Creator Partner Program</h2>
+          <p>Zero-cash-burn rewards for building your community at every milestone.</p>
+        </div>
+        <div className={styles.creatorTiers}>
+          <article className={styles.creatorTier}>
+            <span className={styles.tierRange}>50–249 REFERRALS</span>
+            <h3>Rising Creator</h3>
+            <ul>
+              <li>Verified Cyan Badge</li>
+              <li>1,000+ guaranteed post reach boost</li>
+            </ul>
+          </article>
+          <article className={styles.creatorTier}>
+            <span className={styles.tierRange}>250–999 REFERRALS</span>
+            <h3>Pro Partner</h3>
+            <ul>
+              <li>1 Month Free Pro Plan</li>
+              <li>10,000+ guaranteed reach</li>
+              <li>1-Year Extra Discount for all referred users</li>
+            </ul>
+          </article>
+          <article className={styles.creatorTier}>
+            <span className={styles.tierRange}>1,000–4,999 REFERRALS</span>
+            <h3>Elite Creator</h3>
+            <ul>
+              <li>3 Months Free Pro Plan</li>
+              <li>Home Featured placement</li>
+              <li>50,000+ reach</li>
+              <li>1-Year Extra Discount for referred users</li>
+            </ul>
+          </article>
+          <article className={styles.creatorTier}>
+            <span className={styles.tierRange}>5,000+ REFERRALS</span>
+            <h3>Legend Ambassador</h3>
+            <ul>
+              <li>1 Year Free Pro Plan</li>
+              <li>100% Active Feed Reach Boost</li>
+              <li>Official Founding Ambassador badge</li>
+            </ul>
+          </article>
         </div>
       </section>
 

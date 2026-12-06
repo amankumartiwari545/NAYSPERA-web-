@@ -362,16 +362,18 @@ export async function POST(request) {
   }
   const ipHash = createHash("sha256").update(clientIp).digest("hex");
   let hasIpHashColumn = true;
+  const twentyFourHoursAgoISO = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const ipHashQuery = new URLSearchParams({
     select: "ip_hash",
     ip_hash: `eq.${ipHash}`,
-    limit: "1",
+    created_at: `gte.${twentyFourHoursAgoISO}`,
+    limit: "3",
   });
   try {
     const { payload } = await selectRows(config, ipHashQuery);
-    if (payload.length > 0) {
+    if (payload.length >= 3) {
       return Response.json(
-        { message: "Only 1 VIP Founder Pass is allowed per device/network." },
+        { message: "Daily limit reached: max 3 VIP Founder Passes per network every 24 hours." },
         { status: 429 }
       );
     }
@@ -434,8 +436,8 @@ export async function POST(request) {
       const constraint = `${payload.constraint || ""} ${payload.message || ""}`.toLowerCase();
       if (constraint.includes("ip_hash")) {
         return Response.json(
-          { message: "Only 1 VIP Founder Pass is allowed per device/network." },
-          { status: 429 }
+          { message: "The registration database still has a unique IP-hash constraint, which prevents multiple passes per network." },
+          { status: 503 }
         );
       }
       if (constraint.includes("username")) {
