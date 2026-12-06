@@ -51,8 +51,6 @@
     0 0 20px rgba(8, 217, 232, 0.24),
     0 0 34px rgba(139, 92, 246, 0.12);
   object-fit: cover;
-  transform: scale(1.08);
-  transform-origin: center 45%;
 }
 
 @media (max-width: 600px) {
