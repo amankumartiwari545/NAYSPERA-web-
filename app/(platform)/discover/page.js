@@ -18,7 +18,7 @@ import ImageViewer from "@/components/ui/ImageViewer";
 import styles from "./page.module.css";
 
 const showcaseVideo =
-  "https://cjhdujuogvkzeoufrhhm.supabase.co/storage/v1/object/public/posts/Untitled%20video%20(8).mp4";
+  "https://cjhdujuogvkzeoufrhhm.supabase.co/storage/v1/object/public/posts/Untitled%20video%20(8)%20(online-video-cutter.com).mp4";
 const showcasePoster =
   "https://cjhdujuogvkzeoufrhhm.supabase.co/storage/v1/object/public/posts/Neon%20Alien%20Planet%20Cityscape.png";
 
