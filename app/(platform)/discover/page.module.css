@@ -3,7 +3,7 @@
   padding: 22px;
   overflow: hidden;
   border: 1px solid rgba(8, 217, 232, 0.26);
-  border-radius: 22px;
+  border-radius: 16px;
   background:
     radial-gradient(ellipse at 92% 8%, rgba(139, 92, 246, 0.16), transparent 42%),
     linear-gradient(135deg, rgba(8, 217, 232, 0.08), rgba(11, 20, 40, 0.9) 54%);
@@ -51,6 +51,8 @@
     0 0 20px rgba(8, 217, 232, 0.24),
     0 0 34px rgba(139, 92, 246, 0.12);
   object-fit: cover;
+  transform: scale(1.08);
+  transform-origin: center 45%;
 }
 
 @media (max-width: 600px) {
